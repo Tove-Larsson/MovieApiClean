@@ -1,6 +1,11 @@
 
 using Microsoft.EntityFrameworkCore;
-using MovieApi.Data;
+using Movie.Core.DomainContracts;
+using Movie.Data;
+using Movie.Data.Repositories;
+using Movie.Service.Contracts;
+using Movie.Services;
+using MovieApi.ExceptionHandlers;
 
 namespace MovieApi
 {
@@ -13,10 +18,16 @@ namespace MovieApi
 			var connectionString = builder.Configuration.GetConnectionString("MovieApiConnection");
 			builder.Services.AddDbContext<MovieApiContext>(options =>
 			options.UseSqlServer(connectionString));
+			builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+			builder.Services.AddScoped<IServiceManager, ServiceManager>();
+			builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+			builder.Services.AddProblemDetails();
 
 			// Add services to the container.
 
-			builder.Services.AddControllers();
+			builder.Services.AddControllers(options => options.ReturnHttpNotAcceptable = true)
+				.AddApplicationPart(typeof(ActorsController).Assembly);
+
 			// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 			builder.Services.AddOpenApi();
 
@@ -28,6 +39,7 @@ namespace MovieApi
 				app.MapOpenApi();
 			}
 
+			app.UseExceptionHandler();
 			app.UseHttpsRedirection();
 
 			app.UseAuthorization();

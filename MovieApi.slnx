@@ -1,3 +1,9 @@
 <Solution>
+  <Project Path="Movie.Core/Movie.Core.csproj" Id="51dec6ba-c702-457f-97e1-73722b048337" />
+  <Project Path="Movie.Data/Movie.Data.csproj" Id="4c608102-083f-497d-bf86-9ef1b67b2da5" />
+  <Project Path="Movie.Presentation/Movie.Presentation.csproj" Id="f09ac9c4-c3ba-4c0c-9840-0bf6d3374375" />
+  <Project Path="Movie.Service.Contracts/Movie.Service.Contracts.csproj" Id="fe42302a-34ab-4ba7-9384-7f0652940534" />
+  <Project Path="Movie.Services.Tests/Movie.Services.Tests.csproj" Id="48d68574-7c06-4ae9-b5a6-85f1e2a97e91" />
+  <Project Path="Movie.Services/Movie.Services.csproj" Id="35c79613-672c-4fde-bc34-a1bd4aefb506" />
   <Project Path="MovieApi/MovieApi.csproj" />
 </Solution>
