@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Mvc" Version="10.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Movie.Core\Movie.Core.csproj" />
     <ProjectReference Include="..\Movie.Service.Contracts\Movie.Service.Contracts.csproj" />
   </ItemGroup>
