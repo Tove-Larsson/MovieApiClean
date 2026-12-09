@@ -4,6 +4,9 @@ using Movie.Core.Dtos;
 using Movie.Core.Paging;
 using Movie.Service.Contracts;
 
+/// <summary>
+/// Manages movie reviews.
+/// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [ApiVersion("2.0")]
@@ -12,7 +15,11 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 {
     private readonly IServiceManager _serviceManager = serviceManager;
 
-	// GET: api/Reviews
+	/// <summary>
+	/// Gets a paged list of all reviews.
+	/// </summary>
+	/// <param name="paging">Page number and page size.</param>
+	/// <response code="200">The reviews were returned.</response>
 	[HttpGet]
     public async Task<ActionResult<PagedResult<ReviewDto>>> GetReview([FromQuery] PagingParameters paging)
     {
@@ -21,8 +28,13 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 		return Ok(reviewDtos);
 	}
 
-    // GET: api/Reviews/5
-    [HttpGet("{id}")]
+	/// <summary>
+	/// Gets a single review.
+	/// </summary>
+	/// <param name="id">The id of the review.</param>
+	/// <response code="200">The review was returned.</response>
+	/// <response code="404">No review with that id exists.</response>
+	[HttpGet("{id}")]
     public async Task<ActionResult<ReviewDto>> GetReview(int id)
     {
         var reviewDto = await _serviceManager.ReviewService.GetReviewByIdAsync(id);
@@ -30,8 +42,15 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
         return reviewDto;
     }
 
-    // PUT: api/Reviews/5
-    [HttpPut("{id}")]
+	/// <summary>
+	/// Updates a review.
+	/// </summary>
+	/// <param name="id">The id of the review to update.</param>
+	/// <param name="reviewUpdateDto">The new values for the review.</param>
+	/// <response code="204">The review was updated.</response>
+	/// <response code="400">Validation failed.</response>
+	/// <response code="404">No review with that id exists.</response>
+	[HttpPut("{id}")]
     public async Task<IActionResult> PutReview(int id, ReviewUpdateDto reviewUpdateDto)
     {
         await _serviceManager.ReviewService.UpdateReviewAsync(id, reviewUpdateDto);
@@ -39,8 +58,13 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
         return NoContent();
     }
 
-    // DELETE: api/Reviews/5
-    [HttpDelete("{id}")]
+	/// <summary>
+	/// Deletes a review.
+	/// </summary>
+	/// <param name="id">The id of the review to delete.</param>
+	/// <response code="204">The review was deleted.</response>
+	/// <response code="404">No review with that id exists.</response>
+	[HttpDelete("{id}")]
     public async Task<IActionResult> DeleteReview(int id)
     {
         await _serviceManager.ReviewService.DeleteReviewAsync(id);
@@ -48,18 +72,34 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 		return NoContent();
 	}
 
-    // GET /api/movies/{movieId}/reviews
-    [HttpGet("~/api/movies/{movieId}/reviews")]
-    public async Task<ActionResult<PagedResult<ReviewDto>>> GetReviewsForMovie(int movieId, [FromQuery] PagingParameters paging)
+	/// <summary>
+	/// Gets a paged list of the reviews for a movie.
+	/// </summary>
+	/// <param name="movieId">The id of the movie.</param>
+	/// <param name="paging">Page number and page size.</param>
+	/// <response code="200">The reviews were returned.</response>
+	/// <response code="404">No movie with that id exists.</response>
+	[HttpGet("~/api/v{version:apiVersion}/movies/{movieId}/reviews")]
+	public async Task<ActionResult<PagedResult<ReviewDto>>> GetReviewsForMovie(int movieId, [FromQuery] PagingParameters paging)
     {
         var reviewDtos = await _serviceManager.ReviewService.GetReviewsForMovieAsync(movieId, paging);
 
 		return Ok(reviewDtos);
     }
 
-    // POST /api/movies/{movieId}/reviews
-    [HttpPost("~/api/movies/{movieId}/reviews")]
-    public async Task<ActionResult<ReviewDto>> PostReviewToMovie(int movieId, ReviewCreateDto reviewCreateDto)
+	/// <summary>
+	/// Adds a review to a movie.
+	/// </summary>
+	/// <remarks>
+	/// A movie can have at most 10 reviews, or at most 5 if it is more than 20 years old.
+	/// </remarks>
+	/// <param name="movieId">The id of the movie to review.</param>
+	/// <param name="reviewCreateDto">The review to add.</param>
+	/// <response code="201">The review was added.</response>
+	/// <response code="400">Validation failed or the movie has reached its review limit.</response>
+	/// <response code="404">No movie with that id exists.</response>
+	[HttpPost("~/api/v{version:apiVersion}/movies/{movieId}/reviews")]
+	public async Task<ActionResult<ReviewDto>> PostReviewToMovie(int movieId, ReviewCreateDto reviewCreateDto)
     {
         var reviewDto = await _serviceManager.ReviewService.CreateReviewForMovieAsync(movieId, reviewCreateDto);
 

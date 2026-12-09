@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Movie.Core.DomainContracts;
+using Movie.Core.Dtos;
 using Movie.Data;
 using Movie.Data.Repositories;
 using Movie.Service.Contracts;
@@ -45,15 +46,32 @@ namespace MovieApi
 			{
 				options.SwaggerDoc("v1", new OpenApiInfo
 				{
-					Title = "Products API",
+					Title = "Movie API",
 					Version = "v1"
 				});
 
 				options.SwaggerDoc("v2", new OpenApiInfo
 				{
-					Title = "Products API",
+					Title = "Movie API",
 					Version = "v2"
 				});
+
+				// XML comments from the controllers (Movie.Presentation) and the DTOs (Movie.Core)
+				var xmlFiles = new[]
+				{
+					$"{typeof(ActorsController).Assembly.GetName().Name}.xml",
+					$"{typeof(MovieDto).Assembly.GetName().Name}.xml"
+				};
+				
+				foreach (var xmlFile in xmlFiles)
+				{
+					var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+
+					if (File.Exists(xmlPath))
+					{
+						options.IncludeXmlComments(xmlPath);
+					}
+				}
 			});
 
 			var app = builder.Build();
