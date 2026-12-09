@@ -254,6 +254,14 @@ Other exceptions are not handled by it and result in a 500 response.
 - 406 Not Acceptable: the Accept header asks for a format the API cannot return (the response body is empty)
 - 409 Conflict: duplicate movie title, or the actor is already linked to the movie
 
+## API documentation
+
+The API is documented with XML comments and shown in Swagger UI at `/swagger` (use the version dropdown to switch between v1 and v2).
+
+- The controllers have XML comments: `summary` for a short description, `remarks` for longer explanations such as filters and business rules, `param` for parameters and `response code` for the status codes each endpoint can return.
+- XML documentation is generated in `Movie.Presentation` (the controllers) with `GenerateDocumentationFile`. The warning CS1591 (missing XML comment) is turned off with `NoWarn`, so the XML file is still created without warnings for every undocumented member.
+- The XML file is loaded into Swagger in `Program.cs` with `IncludeXmlComments`. The controllers live in a different project than `Program.cs`, so the file is located through the controllers' assembly instead of `Assembly.GetExecutingAssembly()`.
+
 ## Tests
 
 Movie.Services.Tests contains unit tests for the service layer. IUnitOfWork and the repositories are replaced with Moq mocks, so no database is needed. The tests cover MovieService.CreateMovieAsync: a title that already exists, a genre that does not exist, and a valid movie. Run them with Test Explorer or `dotnet test`.
