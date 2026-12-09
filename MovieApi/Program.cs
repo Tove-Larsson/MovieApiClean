@@ -1,4 +1,5 @@
 
+using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
 using Movie.Core.DomainContracts;
 using Movie.Data;
@@ -23,10 +24,15 @@ namespace MovieApi
 			builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 			builder.Services.AddProblemDetails();
 
-			// Add services to the container.
-
 			builder.Services.AddControllers(options => options.ReturnHttpNotAcceptable = true)
 				.AddApplicationPart(typeof(ActorsController).Assembly);
+
+			builder.Services.AddApiVersioning(options =>
+			{
+				options.AssumeDefaultVersionWhenUnspecified = true;
+				options.DefaultApiVersion = new ApiVersion(1, 0);
+				options.ReportApiVersions = true;
+			});
 
 			builder.Services.AddEndpointsApiExplorer();
 			builder.Services.AddSwaggerGen();
