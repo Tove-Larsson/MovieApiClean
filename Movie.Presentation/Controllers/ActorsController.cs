@@ -4,6 +4,9 @@ using Movie.Core.Dtos;
 using Movie.Core.Paging;
 using Movie.Service.Contracts;
 
+/// <summary>
+/// Manages actors and links actors to movies.
+/// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [ApiVersion("2.0")]
@@ -16,8 +19,12 @@ public class ActorsController : ControllerBase
 		_serviceManager = serviceManager;
     }
 
-    // GET: api/Actors
-    [HttpGet]
+	/// <summary>
+	/// Gets a paged list of actors.
+	/// </summary>
+	/// <param name="paging">Page number and page size.</param>
+	/// <response code="200">The actors were returned.</response>
+	[HttpGet]
     public async Task<ActionResult<PagedResult<ActorDto>>> GetActor([FromQuery] PagingParameters paging)
     {
         var actorDtos = await _serviceManager.ActorService.GetActorsAsync(paging);
@@ -25,8 +32,13 @@ public class ActorsController : ControllerBase
         return Ok(actorDtos);
     }
 
-    // GET: api/Actors/5
-    [HttpGet("{id}")]
+	/// <summary>
+	/// Gets a single actor.
+	/// </summary>
+	/// <param name="id">The id of the actor.</param>
+	/// <response code="200">The actor was returned.</response>
+	/// <response code="404">No actor with that id exists.</response>
+	[HttpGet("{id}")]
     public async Task<ActionResult<ActorDto>> GetActor(int id)
     {
         var actorDto = await _serviceManager.ActorService.GetActorByIdAsync(id);
@@ -34,8 +46,15 @@ public class ActorsController : ControllerBase
         return actorDto;
     }
 
-    // PUT: api/Actors/5
-    [HttpPut("{id}")]
+	/// <summary>
+	/// Updates an actor.
+	/// </summary>
+	/// <param name="id">The id of the actor to update.</param>
+	/// <param name="actorUpdateDto">The new values for the actor.</param>
+	/// <response code="204">The actor was updated.</response>
+	/// <response code="400">Validation failed.</response>
+	/// <response code="404">No actor with that id exists.</response>
+	[HttpPut("{id}")]
     public async Task<IActionResult> PutActor(int id, ActorUpdateDto actorUpdateDto)
     {
         await _serviceManager.ActorService.UpdateActorAsync(id, actorUpdateDto);
@@ -43,8 +62,13 @@ public class ActorsController : ControllerBase
         return NoContent();
     }
 
-    // POST: api/Actors
-    [HttpPost]
+	/// <summary>
+	/// Creates a new actor.
+	/// </summary>
+	/// <param name="createActorDto">The actor to create.</param>
+	/// <response code="201">The actor was created.</response>
+	/// <response code="400">Validation failed.</response>
+	[HttpPost]
     public async Task<ActionResult<ActorDto>> PostActor(ActorCreateDto createActorDto)
     {
         var actorDto = await _serviceManager.ActorService.CreateActorAsync(createActorDto);
@@ -52,8 +76,13 @@ public class ActorsController : ControllerBase
         return CreatedAtAction(nameof(GetActor), new { id = actorDto.Id }, actorDto);
     }
 
-    // DELETE: api/Actors/5
-    [HttpDelete("{id}")]
+	/// <summary>
+	/// Deletes an actor.
+	/// </summary>
+	/// <param name="id">The id of the actor to delete.</param>
+	/// <response code="204">The actor was deleted.</response>
+	/// <response code="404">No actor with that id exists.</response>
+	[HttpDelete("{id}")]
     public async Task<IActionResult> DeleteActor(int id)
     {
         await _serviceManager.ActorService.DeleteActorAsync(id);
@@ -61,18 +90,42 @@ public class ActorsController : ControllerBase
         return NoContent();
     }
 
-    // POST: api/movies/3/actors/2
-	[HttpPost("~/api/movies/{movieId}/actors/{actorId}")]
-    public async Task<IActionResult> PostActorToMovie(int movieId, int actorId)
+	/// <summary>
+	/// Links an existing actor to a movie, without a role.
+	/// </summary>
+	/// <remarks>
+	/// The same actor cannot be linked to the same movie twice. A documentary cannot
+	/// have more than 10 actors or a budget over 1,000,000.
+	/// </remarks>
+	/// <param name="movieId">The id of the movie.</param>
+	/// <param name="actorId">The id of the actor.</param>
+	/// <response code="204">The actor was linked to the movie.</response>
+	/// <response code="400">The documentary rule was broken.</response>
+	/// <response code="404">No movie or actor with that id exists.</response>
+	/// <response code="409">The actor is already linked to the movie.</response>
+	[HttpPost("~/api/v{version:apiVersion}/movies/{movieId}/actors/{actorId}")]
+	public async Task<IActionResult> PostActorToMovie(int movieId, int actorId)
     {
         await _serviceManager.ActorService.AddActorToMovieAsync(movieId, actorId);
 
 		return NoContent();
 	}
 
-    // POST /api/movies/{movieId}/actors
-    [HttpPost("~/api/movies/{movieId}/actors")]
-    public async Task<IActionResult> PostMovieActor(int movieId, MovieActorCreateDto movieActorCreateDto)
+	/// <summary>
+	/// Links an existing actor to a movie with a role.
+	/// </summary>
+	/// <remarks>
+	/// The same actor cannot be linked to the same movie twice. A documentary cannot
+	/// have more than 10 actors or a budget over 1,000,000.
+	/// </remarks>
+	/// <param name="movieId">The id of the movie.</param>
+	/// <param name="movieActorCreateDto">The actor id and the role.</param>
+	/// <response code="204">The actor was linked to the movie.</response>
+	/// <response code="400">Validation failed or the documentary rule was broken.</response>
+	/// <response code="404">No movie or actor with that id exists.</response>
+	/// <response code="409">The actor is already linked to the movie.</response>
+	[HttpPost("~/api/v{version:apiVersion}/movies/{movieId}/actors")]
+	public async Task<IActionResult> PostMovieActor(int movieId, MovieActorCreateDto movieActorCreateDto)
     {
         await _serviceManager.ActorService.AddMovieActorAsync(movieId, movieActorCreateDto);
 
