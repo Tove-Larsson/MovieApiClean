@@ -1,11 +1,14 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using Microsoft.AspNetCore.Mvc;
 using Movie.Core.Dtos;
 using Movie.Core.Paging;
 using Movie.Service.Contracts;
 
-[Route("api/[controller]")]
 [ApiController]
+[ApiVersion("1.0")]
+[ApiVersion("2.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 public class MoviesController(IServiceManager serviceManager) : ControllerBase
 {
     private readonly IServiceManager _serviceManager = serviceManager;
@@ -21,12 +24,33 @@ public class MoviesController(IServiceManager serviceManager) : ControllerBase
 
     // GET: api/Movies/5
     [HttpGet("{id}")]
-    public async Task<ActionResult<MovieDto>> GetMovie(int id)
+	[MapToApiVersion("1.0")]
+	public async Task<ActionResult<MovieDto>> GetMovie(int id)
     {
         var movieDto = await _serviceManager.MovieService.GetMovieByIdAsync(id);
 
         return movieDto;
     }
+
+	// GET: api/v2/Movies/5
+	[HttpGet("{id}")]
+	[MapToApiVersion("2.0")]
+	public async Task<ActionResult<MovieDtoV2>> GetMovieV2(int id)
+	{
+		var movie = await _serviceManager.MovieService.GetMovieByIdAsync(id);
+
+		var movieDtoV2 = new MovieDtoV2
+		{
+			Id = movie.Id,
+			Title = movie.Title,
+			Year = movie.Year,
+			Genre = movie.Genre,
+			Duration = movie.Duration,
+			DurationText = $"{movie.Duration / 60}h {movie.Duration % 60}min"
+		};
+
+		return movieDtoV2;
+	}
 
 	// GET: api/Movies/5/details
 	[HttpGet("{id}/details")]

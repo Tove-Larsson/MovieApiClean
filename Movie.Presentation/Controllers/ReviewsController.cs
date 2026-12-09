@@ -1,10 +1,13 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Movie.Core.Dtos;
 using Movie.Core.Paging;
 using Movie.Service.Contracts;
 
-[Route("api/[controller]")]
 [ApiController]
+[ApiVersion("1.0")]
+[ApiVersion("2.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
 public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 {
     private readonly IServiceManager _serviceManager = serviceManager;
