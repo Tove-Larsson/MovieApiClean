@@ -1,8 +1,11 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Movie.Core.Dtos;
 using Movie.Core.Paging;
 using Movie.Service.Contracts;
+
+namespace Movie.Presentation.Controllers;
 
 /// <summary>
 /// Manages movie reviews.
@@ -11,9 +14,10 @@ using Movie.Service.Contracts;
 [ApiVersion("1.0")]
 [ApiVersion("2.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-public class ReviewsController(IServiceManager serviceManager) : ControllerBase
+public class ReviewsController(IServiceManager serviceManager, ILogger<ReviewsController> logger) : ControllerBase
 {
     private readonly IServiceManager _serviceManager = serviceManager;
+	private readonly ILogger<ReviewsController> _logger = logger;
 
 	/// <summary>
 	/// Gets a paged list of all reviews.
@@ -23,7 +27,9 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 	[HttpGet]
     public async Task<ActionResult<PagedResult<ReviewDto>>> GetReview([FromQuery] PagingParameters paging)
     {
-        var reviewDtos = await _serviceManager.ReviewService.GetReviewsAsync(paging);
+		_logger.LogDebug("Fetching reviews, page {Page} with page size {PageSize}", paging.Page, paging.PageSize);
+
+		var reviewDtos = await _serviceManager.ReviewService.GetReviewsAsync(paging);
 
 		return Ok(reviewDtos);
 	}
@@ -37,7 +43,9 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 	[HttpGet("{id}")]
     public async Task<ActionResult<ReviewDto>> GetReview(int id)
     {
-        var reviewDto = await _serviceManager.ReviewService.GetReviewByIdAsync(id);
+		_logger.LogDebug("Fetching review {ReviewId}", id);
+
+		var reviewDto = await _serviceManager.ReviewService.GetReviewByIdAsync(id);
 
         return reviewDto;
     }
@@ -53,7 +61,9 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 	[HttpPut("{id}")]
     public async Task<IActionResult> PutReview(int id, ReviewUpdateDto reviewUpdateDto)
     {
-        await _serviceManager.ReviewService.UpdateReviewAsync(id, reviewUpdateDto);
+		_logger.LogDebug("Updating review {ReviewId}", id);
+
+		await _serviceManager.ReviewService.UpdateReviewAsync(id, reviewUpdateDto);
         
         return NoContent();
     }
@@ -67,7 +77,9 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 	[HttpDelete("{id}")]
     public async Task<IActionResult> DeleteReview(int id)
     {
-        await _serviceManager.ReviewService.DeleteReviewAsync(id);
+		_logger.LogDebug("Deleting review {ReviewId}", id);
+
+		await _serviceManager.ReviewService.DeleteReviewAsync(id);
 
 		return NoContent();
 	}
@@ -82,7 +94,8 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 	[HttpGet("~/api/v{version:apiVersion}/movies/{movieId}/reviews")]
 	public async Task<ActionResult<PagedResult<ReviewDto>>> GetReviewsForMovie(int movieId, [FromQuery] PagingParameters paging)
     {
-        var reviewDtos = await _serviceManager.ReviewService.GetReviewsForMovieAsync(movieId, paging);
+		_logger.LogDebug("Fetching reviews for movie {MovieId}, page {Page} with page size {PageSize}", movieId, paging.Page, paging.PageSize);
+		var reviewDtos = await _serviceManager.ReviewService.GetReviewsForMovieAsync(movieId, paging);
 
 		return Ok(reviewDtos);
     }
@@ -101,7 +114,9 @@ public class ReviewsController(IServiceManager serviceManager) : ControllerBase
 	[HttpPost("~/api/v{version:apiVersion}/movies/{movieId}/reviews")]
 	public async Task<ActionResult<ReviewDto>> PostReviewToMovie(int movieId, ReviewCreateDto reviewCreateDto)
     {
-        var reviewDto = await _serviceManager.ReviewService.CreateReviewForMovieAsync(movieId, reviewCreateDto);
+		_logger.LogDebug("Adding a review with rating {Rating} to movie {MovieId}", reviewCreateDto.Rating, movieId);
+
+		var reviewDto = await _serviceManager.ReviewService.CreateReviewForMovieAsync(movieId, reviewCreateDto);
 
         return CreatedAtAction(nameof(GetReview), new { id = reviewDto.Id }, reviewDto);
 	}

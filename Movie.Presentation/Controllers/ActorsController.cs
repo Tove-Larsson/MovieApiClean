@@ -1,8 +1,11 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Movie.Core.Dtos;
 using Movie.Core.Paging;
 using Movie.Service.Contracts;
+
+namespace Movie.Presentation.Controllers;
 
 /// <summary>
 /// Manages actors and links actors to movies.
@@ -14,9 +17,11 @@ using Movie.Service.Contracts;
 public class ActorsController : ControllerBase
 {
     private readonly IServiceManager _serviceManager;
-    public ActorsController(IServiceManager serviceManager)
+	private readonly ILogger<ActorsController> _logger;
+	public ActorsController(IServiceManager serviceManager, ILogger<ActorsController> logger)
     {
 		_serviceManager = serviceManager;
+		_logger = logger;
     }
 
 	/// <summary>
@@ -27,7 +32,9 @@ public class ActorsController : ControllerBase
 	[HttpGet]
     public async Task<ActionResult<PagedResult<ActorDto>>> GetActor([FromQuery] PagingParameters paging)
     {
-        var actorDtos = await _serviceManager.ActorService.GetActorsAsync(paging);
+		_logger.LogDebug("Fetching actors, page {Page} with page size {PageSize}", paging.Page, paging.PageSize);
+
+		var actorDtos = await _serviceManager.ActorService.GetActorsAsync(paging);
 
         return Ok(actorDtos);
     }
@@ -41,7 +48,9 @@ public class ActorsController : ControllerBase
 	[HttpGet("{id}")]
     public async Task<ActionResult<ActorDto>> GetActor(int id)
     {
-        var actorDto = await _serviceManager.ActorService.GetActorByIdAsync(id);
+		_logger.LogDebug("Fetching actor {ActorId}", id);
+
+		var actorDto = await _serviceManager.ActorService.GetActorByIdAsync(id);
 
         return actorDto;
     }
@@ -57,7 +66,9 @@ public class ActorsController : ControllerBase
 	[HttpPut("{id}")]
     public async Task<IActionResult> PutActor(int id, ActorUpdateDto actorUpdateDto)
     {
-        await _serviceManager.ActorService.UpdateActorAsync(id, actorUpdateDto);
+		_logger.LogDebug("Updating actor {ActorId}", id);
+
+		await _serviceManager.ActorService.UpdateActorAsync(id, actorUpdateDto);
 
         return NoContent();
     }
@@ -71,7 +82,9 @@ public class ActorsController : ControllerBase
 	[HttpPost]
     public async Task<ActionResult<ActorDto>> PostActor(ActorCreateDto createActorDto)
     {
-        var actorDto = await _serviceManager.ActorService.CreateActorAsync(createActorDto);
+		_logger.LogDebug("Creating actor {ActorName}", createActorDto.Name);
+
+		var actorDto = await _serviceManager.ActorService.CreateActorAsync(createActorDto);
 
         return CreatedAtAction(nameof(GetActor), new { id = actorDto.Id }, actorDto);
     }
@@ -85,7 +98,9 @@ public class ActorsController : ControllerBase
 	[HttpDelete("{id}")]
     public async Task<IActionResult> DeleteActor(int id)
     {
-        await _serviceManager.ActorService.DeleteActorAsync(id);
+		_logger.LogDebug("Deleting actor {ActorId}", id);
+
+		await _serviceManager.ActorService.DeleteActorAsync(id);
 
         return NoContent();
     }
@@ -106,7 +121,9 @@ public class ActorsController : ControllerBase
 	[HttpPost("~/api/v{version:apiVersion}/movies/{movieId}/actors/{actorId}")]
 	public async Task<IActionResult> PostActorToMovie(int movieId, int actorId)
     {
-        await _serviceManager.ActorService.AddActorToMovieAsync(movieId, actorId);
+		_logger.LogDebug("Linking actor {ActorId} to movie {MovieId}", actorId, movieId);
+
+		await _serviceManager.ActorService.AddActorToMovieAsync(movieId, actorId);
 
 		return NoContent();
 	}
@@ -127,7 +144,9 @@ public class ActorsController : ControllerBase
 	[HttpPost("~/api/v{version:apiVersion}/movies/{movieId}/actors")]
 	public async Task<IActionResult> PostMovieActor(int movieId, MovieActorCreateDto movieActorCreateDto)
     {
-        await _serviceManager.ActorService.AddMovieActorAsync(movieId, movieActorCreateDto);
+		_logger.LogDebug("Linking actor {ActorId} to movie {MovieId} with role {Role}", movieActorCreateDto.ActorId, movieId, movieActorCreateDto.Role);
+
+		await _serviceManager.ActorService.AddMovieActorAsync(movieId, movieActorCreateDto);
 
 		return NoContent();
 	}

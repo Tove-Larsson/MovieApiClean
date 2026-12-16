@@ -1,4 +1,3 @@
-
 using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
@@ -6,6 +5,7 @@ using Movie.Core.DomainContracts;
 using Movie.Core.Dtos;
 using Movie.Data;
 using Movie.Data.Repositories;
+using Movie.Presentation.Controllers;
 using Movie.Service.Contracts;
 using Movie.Services;
 using MovieApi.ExceptionHandlers;
