@@ -9,6 +9,7 @@ using Movie.Presentation.Controllers;
 using Movie.Service.Contracts;
 using Movie.Services;
 using MovieApi.ExceptionHandlers;
+using MovieApi.Extensions;
 
 namespace MovieApi
 {
@@ -74,6 +75,8 @@ namespace MovieApi
 				}
 			});
 
+			builder.Services.ConfigureJwt(builder.Configuration);
+
 			var app = builder.Build();
 
 			if (app.Environment.IsDevelopment())
@@ -88,6 +91,7 @@ namespace MovieApi
 
 			app.UseExceptionHandler();
 			app.UseHttpsRedirection();
+			app.UseAuthentication();
 
 			app.UseAuthorization();
 
