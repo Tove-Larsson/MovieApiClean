@@ -9,6 +9,7 @@ using Movie.Presentation.Controllers;
 using Movie.Service.Contracts;
 using Movie.Services;
 using MovieApi.ExceptionHandlers;
+using MovieApi.Extensions;
 
 namespace MovieApi
 {
@@ -32,7 +33,7 @@ namespace MovieApi
 			builder.Services.AddApiVersioning(options =>
 			{
 				options.DefaultApiVersion = new ApiVersion(1, 0);
-				options.AssumeDefaultVersionWhenUnspecified = true; 
+				options.AssumeDefaultVersionWhenUnspecified = true;
 
 				options.ReportApiVersions = true;
 			})
@@ -62,7 +63,7 @@ namespace MovieApi
 					$"{typeof(ActorsController).Assembly.GetName().Name}.xml",
 					$"{typeof(MovieDto).Assembly.GetName().Name}.xml"
 				};
-				
+
 				foreach (var xmlFile in xmlFiles)
 				{
 					var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
@@ -72,7 +73,25 @@ namespace MovieApi
 						options.IncludeXmlComments(xmlPath);
 					}
 				}
+
+				// JWT Bearer: adds the Authorize button in Swagger UI
+				options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+				{
+					Name = "Authorization",
+					Type = SecuritySchemeType.Http,
+					Scheme = "Bearer",
+					BearerFormat = "JWT",
+					In = ParameterLocation.Header,
+					Description = "Paste the JWT token only, without the word 'Bearer'."
+				});
+
+				options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+				{
+					[new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>()
+				});
 			});
+
+			builder.Services.ConfigureJwt(builder.Configuration);
 
 			var app = builder.Build();
 
@@ -88,9 +107,8 @@ namespace MovieApi
 
 			app.UseExceptionHandler();
 			app.UseHttpsRedirection();
-
+			app.UseAuthentication();
 			app.UseAuthorization();
-
 
 			app.MapControllers();
 

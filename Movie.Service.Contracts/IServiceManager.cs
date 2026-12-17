@@ -7,5 +7,6 @@ namespace Movie.Service.Contracts
 		IMovieService MovieService { get; }
 		IActorService ActorService { get; }
 		IReviewService ReviewService { get; }
+		IAuthService AuthService { get; }
 	}
 }
