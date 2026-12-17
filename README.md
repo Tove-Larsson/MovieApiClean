@@ -1,12 +1,13 @@
 # MovieApi
 
-ASP.NET Core Web API (.NET 10) with Entity Framework Core and SQL Server. It started as Övning 3 (a single-project API) and was refactored into a layered architecture in Övning 5. The API manages movies, their details, genres, reviews and actors, and supports API versioning (v1 and v2).
+ASP.NET Core Web API (.NET 10) with Entity Framework Core and SQL Server. It started as Övning 3 (a single-project API) and was refactored into a layered architecture in Övning 5. The API manages movies, their details, genres, reviews and actors, supports API versioning (v1 and v2) and has JWT authentication (login endpoint and a protected example endpoint).
 
 ## Tech stack
 
 - ASP.NET Core Web API (controllers)
 - Swagger UI (Swashbuckle) with one document per API version
 - API versioning (Asp.Versioning.Mvc and Asp.Versioning.Mvc.ApiExplorer)
+- JWT bearer authentication (Microsoft.AspNetCore.Authentication.JwtBearer and System.IdentityModel.Tokens.Jwt)
 - Entity Framework Core (code first, migrations) and SQL Server
 - JSON Patch (Microsoft.AspNetCore.JsonPatch.SystemTextJson)
 - xUnit and Moq for unit tests
@@ -15,11 +16,11 @@ ASP.NET Core Web API (.NET 10) with Entity Framework Core and SQL Server. It sta
 
 ```
 MovieApi.slnx
-├── MovieApi                  Startup: DI registration, API versioning, Swagger, exception handler, request pipeline
+├── MovieApi                  Startup: DI registration, API versioning, Swagger, JWT configuration (AuthExtensions), exception handler, request pipeline
 ├── Movie.Presentation        Controllers (HTTP requests and responses)
-├── Movie.Service.Contracts   Service interfaces (IServiceManager, IMovieService, IActorService, IReviewService)
-├── Movie.Services            Service implementations, business rules, ServiceManager
-├── Movie.Core                Entities, DTOs, repository and unit of work interfaces, paging, exceptions
+├── Movie.Service.Contracts   Service interfaces (IServiceManager, IMovieService, IActorService, IReviewService, IAuthService)
+├── Movie.Services            Service implementations, business rules, ServiceManager, AuthService (creates the JWT)
+├── Movie.Core                Entities, DTOs, JwtSettings, repository and unit of work interfaces, paging, exceptions
 ├── Movie.Data                MovieApiContext, repositories, UnitOfWork, migrations, seed data
 └── Movie.Services.Tests      Unit tests for the service layer
 ```
@@ -31,17 +32,21 @@ A request flows like this: Controller -> IServiceManager -> service -> IUnitOfWo
 - Services contain the business rules and map entities to DTOs manually (no AutoMapper).
 - Movie.Core does not reference any other project.
 - MovieApi is the composition root: it is the only project that registers the DbContext and UnitOfWork.
-- UnitOfWork and ServiceManager are registered as scoped (one instance per request). They create repositories and services with new each time a property is read. This is cheap because they have no state of their own and all share the same DbContext.
+- UnitOfWork and ServiceManager are registered as scoped (one instance per request). They create repositories and services with new each time a property is read. This is cheap because they have no state of their own and all share the same DbContext. ServiceManager also receives IOptions\<JwtSettings\>, which it passes on to AuthService.
 - The movie entity is called VideoMovie to avoid a name clash with the Movie.* namespaces.
 
 ## Getting started
 
 1. Clone the repository.
 2. Check the connection string `MovieApiConnection` in `MovieApi/appsettings.json` and change it to match your SQL Server instance (database name: MovieDb).
-3. Apply the migrations. They live in Movie.Data, so both projects must be given:
+3. Set the JWT secret in user secrets (see [Authentication (JWT)](#authentication-jwt)). The secret is not stored in the repository:
+   ```
+   dotnet user-secrets set "JwtSettings:Secret" "<a random string of at least 32 characters>" --project MovieApi
+   ```
+4. Apply the migrations. They live in Movie.Data, so both projects must be given:
    - Package Manager Console: Default project = Movie.Data, Startup project = MovieApi, then `Update-Database`
    - or `dotnet ef database update --project Movie.Data --startup-project MovieApi`
-4. Run the MovieApi project. Swagger UI opens at https://localhost:7041/swagger (use the version dropdown to switch between v1 and v2), or test with Postman.
+5. Run the MovieApi project. Swagger UI opens at https://localhost:7041/swagger (use the version dropdown to switch between v1 and v2), or test with Postman.
 
 The database is seeded with HasData in MovieApiContext:
 
@@ -61,20 +66,19 @@ The database is seeded with HasData in MovieApiContext:
 
 The API is versioned with the Asp.Versioning libraries. The version is part of the URL:
 
-```
-/api/v1/movies
-/api/v2/movies
-```
+- `/api/v1/movies`
+- `/api/v2/movies`
 
-- Supported versions: 1.0 and 2.0. The default version is 1.0.
-- The version is read from the URL segment (`UrlSegmentApiVersionReader`), and the route template is `api/v{version:apiVersion}/[controller]`.
-- `ReportApiVersions` is enabled, so responses include the `api-supported-versions` header.
-- All controllers (Movies, Actors and Reviews) are available in both versions. An action without `[MapToApiVersion]` exists in both v1 and v2, so a client can switch version by only changing the number in the URL.
+Supported versions: 1.0 and 2.0. The default version is 1.0.
+
+- The version is read from the URL segment (UrlSegmentApiVersionReader), and the route template is `api/v{version:apiVersion}/[controller]`.
+- ReportApiVersions is enabled, so responses include the `api-supported-versions` header.
+- All controllers (Movies, Actors, Reviews, Auth and Secure) are available in both versions. An action without `[MapToApiVersion]` exists in both v1 and v2, so a client can switch version by only changing the number in the URL.
 - Swagger has one document per version (`/swagger/v1/swagger.json` and `/swagger/v2/swagger.json`) and the Swagger UI has a dropdown to switch between them.
 
 ### What differs between v1 and v2
 
-Only `GET /api/v{version}/movies/{id}` behaves differently. It is split into two actions in `MoviesController` (`[MapToApiVersion("1.0")]` and `[MapToApiVersion("2.0")]`). v2 returns `MovieDtoV2`, which extends `MovieDto` with a `durationText` field:
+Only `GET /api/v{version}/movies/{id}` behaves differently. It is split into two actions in MoviesController (`[MapToApiVersion("1.0")]` and `[MapToApiVersion("2.0")]`). v2 returns MovieDtoV2, which extends MovieDto with a `durationText` field:
 
 v1: `GET /api/v1/movies/1`
 
@@ -103,16 +107,123 @@ v2: `GET /api/v2/movies/1`
 
 The v2 difference is small on purpose. It demonstrates that two versions can live side by side with different response contracts. Adding a field would normally not need a new version, since it does not break existing clients.
 
+## Authentication (JWT)
+
+The API uses JWT bearer authentication. A client logs in with a username and password, receives a token and sends it in the `Authorization` header on requests to protected endpoints.
+
+### How it is built
+
+The JWT parts follow the same layering as the rest of the solution:
+
+| Project | What it contains |
+|---|---|
+| Movie.Core | `JwtSettings` (Secret, Issuer, Audience) and `LoginDto` |
+| Movie.Service.Contracts | `IAuthService` (`LoginAsync`) and the `AuthService` property on `IServiceManager` |
+| Movie.Services | `AuthService`: checks the credentials, builds the claims and creates the signed token |
+| Movie.Presentation | `AuthController` (login) and `SecureController` (protected example endpoint) |
+| MovieApi | `AuthExtensions.ConfigureJwt` (token validation) and the Bearer security definition for Swagger |
+
+`AuthController` only talks to `IServiceManager`, like the other controllers. All token logic lives in `AuthService`, which gets its settings through `IOptions<JwtSettings>`.
+
+### Configuration
+
+The JWT settings are bound to the `JwtSettings` class from the `JwtSettings` section of the configuration:
+
+| Setting | Where it is stored | Value |
+|---|---|---|
+| Issuer | `appsettings.json` | `MovieApi` |
+| Audience | `appsettings.json` | `MovieApiClients` |
+| Secret | user secrets (not in the repository) | at least 32 characters (256 bits), required by HMAC-SHA256 |
+
+```json
+"JwtSettings": {
+  "Issuer": "MovieApi",
+  "Audience": "MovieApiClients"
+}
+```
+
+The secret is kept out of `appsettings.json` so it is not committed to git. Set it once per machine (the user secrets id is already in the MovieApi project file):
+
+```
+dotnet user-secrets set "JwtSettings:Secret" "<a random string of at least 32 characters>" --project MovieApi
+```
+
+Without the secret, login and token validation will not work.
+
+The token is validated for issuer, audience, lifetime and signing key (`ValidateIssuer`, `ValidateAudience`, `ValidateLifetime` and `ValidateIssuerSigningKey` are all on). In the request pipeline `UseAuthentication()` is placed before `UseAuthorization()`.
+
+### The token
+
+- Signed with HMAC-SHA256.
+- Valid for 15 minutes.
+- Contains the claims `name` and `role`, plus issuer, audience and expiry.
+
+### Logging in
+
+For the assignment, `AuthService` has one hard-coded user:
+
+| Username | Password | Role |
+|---|---|---|
+| admin | hemligt | Admin |
+
+`POST /api/v1/auth/login`
+
+```json
+{
+  "username": "admin",
+  "password": "hemligt"
+}
+```
+
+Response (200):
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+Wrong credentials give 401 Unauthorized.
+
+### Calling a protected endpoint
+
+Send the token in the `Authorization` header:
+
+```
+Authorization: Bearer <token>
+```
+
+`GET /api/v1/secure` requires a valid token and answers with a message that contains the name from the token. Without a token, or with an invalid or expired one, the response is 401.
+
+### Testing in Swagger UI
+
+1. Run the API and open `/swagger`.
+2. Call `POST /api/v1/auth/login` with the credentials above and copy the token (without the quotation marks).
+3. Click the **Authorize** button at the top right, paste the token and click Authorize. Do not type the word `Bearer`, Swagger adds it automatically.
+4. Close the dialog and call `GET /api/v1/secure`. You should get 200 OK.
+5. Click Authorize again and Logout to see the 401 response without a token.
+
+The Authorize button applies to both API versions. It is added in `Program.cs` with `AddSecurityDefinition` and `AddSecurityRequirement`.
+
 ## Endpoints
 
-All routes start with `/api/v{version}/`, where `{version}` is `1` or `2` (see API versioning above). The tables below show the route after the version.
+All routes start with `/api/v{version}/`, where `{version}` is 1 or 2 (see API versioning above). The tables below show the route after the version.
+
+The movie, actor and review endpoints are currently open (no token needed). Only `secure` requires authentication.
+
+### Auth
+
+| Method | Route | Description |
+|---|---|---|
+| POST | `/api/v{version}/auth/login` | Log in and receive a JWT (body: username and password) |
+| GET | `/api/v{version}/secure` | Protected example endpoint. Requires a valid JWT |
 
 ### Movies
 
 | Method | Route | Description |
-|--------|-------|-------------|
+|---|---|---|
 | GET | `/api/v{version}/movies` | Paged list. Optional filters: `?genre=Fantasy&year=2001` (the genre filter matches the genre name) |
-| GET | `/api/v{version}/movies/{id}` | Get one movie (v2 also returns `durationText`) |
+| GET | `/api/v{version}/movies/{id}` | Get one movie (v2 also returns durationText) |
 | GET | `/api/v{version}/movies/{id}/details` | Movie with details, actors and reviews |
 | POST | `/api/v{version}/movies` | Create a movie (needs the id of an existing genre) |
 | PUT | `/api/v{version}/movies/{id}` | Update a movie |
@@ -135,7 +246,7 @@ Movies are returned with the genre name, for example `"genre": "Sci-Fi"`.
 ### Actors
 
 | Method | Route | Description |
-|--------|-------|-------------|
+|---|---|---|
 | GET | `/api/v{version}/actors` | Paged list |
 | GET | `/api/v{version}/actors/{id}` | Get one actor |
 | POST | `/api/v{version}/actors` | Create an actor |
@@ -156,7 +267,7 @@ Example body for `POST /api/v1/movies/{movieId}/actors`:
 ### Reviews
 
 | Method | Route | Description |
-|--------|-------|-------------|
+|---|---|---|
 | GET | `/api/v{version}/movies/{movieId}/reviews` | Paged list of reviews for a movie |
 | POST | `/api/v{version}/movies/{movieId}/reviews` | Add a review to a movie |
 | GET | `/api/v{version}/reviews` | Paged list of all reviews (extra) |
@@ -206,13 +317,14 @@ The response contains the items and the paging metadata in the body:
 
 ## DTOs and validation
 
-The API uses DTOs instead of exposing the entities: MovieDto, MovieDtoV2, MovieDetailDto, MovieCreateDto, MovieUpdateDto, MoviePatchDto, ActorDto, ActorCreateDto, ActorUpdateDto, ReviewDto, ReviewCreateDto, ReviewUpdateDto and MovieActorCreateDto.
+The API uses DTOs instead of exposing the entities: MovieDto, MovieDtoV2, MovieDetailDto, MovieCreateDto, MovieUpdateDto, MoviePatchDto, ActorDto, ActorCreateDto, ActorUpdateDto, ReviewDto, ReviewCreateDto, ReviewUpdateDto, MovieActorCreateDto and LoginDto.
 
 Validation uses data annotations (`[Required]`, `[Range]`, `[MaxLength]`), for example:
 
 - Movie title is required (max 150 characters), year between 1888 and 2026, duration between 1 and 1000
 - Review rating between 1 and 5
 - ActorId must be 1 or higher and Role is required (max 100 characters) when linking an actor with a role
+- Username and password are required when logging in
 
 PATCH does not use data annotations, because the patch is applied manually. Instead the service checks the patched values: the title is required (max 150 characters), the year is between 1888 and the current year, the duration is between 1 and 1000, and the budget is not negative.
 
@@ -224,7 +336,7 @@ The rules live in the service layer (Movie.Services):
 - A movie must be linked to an existing genre when it is created or updated.
 - A movie can have at most 10 reviews, or at most 5 if it is more than 20 years old.
 - An actor cannot be linked to the same movie twice.
-- A documentary cannot have more than 10 actors, and its budget cannot be over 1,000,000. Breaking either limit breaks the rule (`DocumentaryRules`, which is shared by the services). It is checked:
+- A documentary cannot have more than 10 actors, and its budget cannot be over 1,000,000. Breaking either limit breaks the rule (DocumentaryRules, which is shared by the services). It is checked:
   - when linking an actor to a movie (the actor count after adding is checked, together with the budget)
   - when updating a movie's genre with PUT (the new genre is checked against the movie's actors and budget)
   - when patching `/budget` (PATCH)
@@ -244,23 +356,26 @@ Services throw NotFoundException, BadRequestException and ConflictException (in 
 
 Other exceptions are not handled by it and result in a 500 response.
 
-### Status codes
+A failed login is not an exception. `AuthController` returns 401 with a short message when `AuthService` finds no matching user. A request to a protected endpoint with a missing, invalid or expired token is rejected by the authentication middleware with 401 before it reaches a controller. That response has an empty body, and the reason is given in the `WWW-Authenticate` header (for example `invalid_token`).
 
-- 200 OK: successful GET
+## Status codes
+
+- 200 OK: successful GET, or a successful login
 - 201 Created: resource created (POST)
 - 204 No Content: successful PUT, PATCH or DELETE, or actor linked to a movie
 - 400 Bad Request: validation errors, an invalid patch document, or a broken business rule (for example a genre that does not exist)
+- 401 Unauthorized: wrong username or password at login, or a missing, invalid or expired token on a protected endpoint
 - 404 Not Found: the movie, actor or review does not exist
 - 406 Not Acceptable: the Accept header asks for a format the API cannot return (the response body is empty)
 - 409 Conflict: duplicate movie title, or the actor is already linked to the movie
 
 ## API documentation
 
-The API is documented with XML comments and shown in Swagger UI at `/swagger` (use the version dropdown to switch between v1 and v2).
+The API is documented with XML comments and shown in Swagger UI at `/swagger` (use the version dropdown to switch between v1 and v2). The Authorize button in Swagger UI is used to send the JWT (see [Authentication (JWT)](#authentication-jwt)).
 
-- The controllers have XML comments: `summary` for a short description, `remarks` for longer explanations such as filters and business rules, `param` for parameters and `response code` for the status codes each endpoint can return.
-- XML documentation is generated in `Movie.Presentation` (the controllers) with `GenerateDocumentationFile`. The warning CS1591 (missing XML comment) is turned off with `NoWarn`, so the XML file is still created without warnings for every undocumented member.
-- The XML file is loaded into Swagger in `Program.cs` with `IncludeXmlComments`. The controllers live in a different project than `Program.cs`, so the file is located through the controllers' assembly instead of `Assembly.GetExecutingAssembly()`.
+- The controllers have XML comments: summary for a short description, remarks for longer explanations such as filters and business rules, param for parameters and response code for the status codes each endpoint can return.
+- XML documentation is generated in Movie.Presentation (the controllers) with GenerateDocumentationFile. The warning CS1591 (missing XML comment) is turned off with NoWarn, so the XML file is still created without warnings for every undocumented member.
+- The XML file is loaded into Swagger in Program.cs with IncludeXmlComments. The controllers live in a different project than Program.cs, so the file is located through the controllers' assembly instead of `Assembly.GetExecutingAssembly()`.
 
 ## Tests
 
@@ -271,11 +386,18 @@ Movie.Services.Tests contains unit tests for the service layer. IUnitOfWork and 
 - Concurrency conflicts (DbUpdateConcurrencyException) are not handled specially and result in a 500.
 - The 406 response has no ProblemDetails body, because it is created by the framework before the controllers run.
 - The review limit for old movies uses the current year, so it depends on the date the API runs.
-- In PATCH, the year validation uses DateTime.UtcNow.Year, while data annotations on MovieCreateDto/MovieUpdateDto use a fixed max year (2026).
+- In PATCH, the year validation uses `DateTime.UtcNow.Year`, while data annotations on MovieCreateDto/MovieUpdateDto use a fixed max year (2026).
 - API v2 only differs from v1 in one endpoint (`GET /movies/{id}`). The rest of the API is identical in both versions.
+- The login uses one hard-coded user (admin / hemligt) and compares the password in plain text. This is only for the assignment and must be replaced with a real user store with hashed passwords before real use.
+- The JWT secret is read from user secrets, so a fresh clone needs the secret to be set before login works.
+- The 401 response from the authentication middleware has no ProblemDetails body.
+- Tokens are not refreshed or revoked. A token stays valid for 15 minutes.
 
 ## Not implemented
 
+- Authorization on the movie, actor and review endpoints (only `secure` is protected). Role checks such as `[Authorize(Roles = "Admin")]` are not used, even though the token contains the role claim.
+- Users stored in a database (for example with ASP.NET Core Identity), password hashing and refresh tokens
+- Unit tests for AuthService
 - Filtering movies by actor name (`?actor=`)
 - Reports with LINQ queries (ReportsController)
 - Director and Country relations, and many-to-many genres (a movie has exactly one genre)
