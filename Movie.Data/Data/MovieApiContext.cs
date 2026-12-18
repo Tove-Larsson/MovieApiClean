@@ -1,9 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Movie.Core.Models;
 
 namespace Movie.Data
 {
-	public class MovieApiContext(DbContextOptions<MovieApiContext> options) : DbContext(options)
+	public class MovieApiContext(DbContextOptions<MovieApiContext> options) : IdentityDbContext<ApplicationUser, ApplicationRole, string>(options)
 	{
 		protected override void OnModelCreating(ModelBuilder modelBuilder)
 		{
