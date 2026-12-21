@@ -27,17 +27,22 @@ namespace Movie.Services
 			_roleManager = roleManager;
 		}
 
-		public Task<string?> LoginAsync(LoginDto loginDto)
+		public async Task<string?> LoginAsync(LoginDto loginDto)
 		{
-			// Hardcoded for now
-			if (loginDto.Username != "admin" || loginDto.Password != "hemligt")
-				return Task.FromResult<string?>(null);
+			var user = await _userManager.FindByNameAsync(loginDto.Username);
+
+			if (user is null || !await _userManager.CheckPasswordAsync(user, loginDto.Password))
+				return null;
+
+			var roles = await _userManager.GetRolesAsync(user);
 
 			var claims = new List<Claim>
-		{
-			new(ClaimTypes.Name, loginDto.Username),
-			new(ClaimTypes.Role, "Admin")
-		};
+			{
+				new(ClaimTypes.NameIdentifier, user.Id),
+				new(ClaimTypes.Name, user.UserName!)
+			};
+			
+			claims.AddRange(roles.Select(r => new Claim(ClaimTypes.Role, r)));
 
 			var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Secret));
 			var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -49,7 +54,7 @@ namespace Movie.Services
 				expires: DateTime.UtcNow.AddMinutes(15),
 				signingCredentials: creds);
 
-			return Task.FromResult<string?>(new JwtSecurityTokenHandler().WriteToken(token));
+			return new JwtSecurityTokenHandler().WriteToken(token);
 		}
 
 		public async Task<IdentityResult> RegisterAsync(RegisterUserDto dto)
