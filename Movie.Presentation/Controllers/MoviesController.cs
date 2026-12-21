@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ namespace Movie.Presentation.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [ApiVersion("2.0")]
+[Authorize]
 [Route("api/v{version:apiVersion}/[controller]")]
 public class MoviesController(IServiceManager serviceManager, ILogger<MoviesController> logger) : ControllerBase
 {
@@ -125,7 +127,8 @@ public class MoviesController(IServiceManager serviceManager, ILogger<MoviesCont
 	/// <response code="404">No movie with that id exists.</response>
 	/// <response code="409">Another movie already has that title.</response>
 	[HttpPut("{id}")]
-    public async Task<IActionResult> PutMovie(int id, MovieUpdateDto updateMovieDto)
+	[Authorize(Roles = "Admin")]
+	public async Task<IActionResult> PutMovie(int id, MovieUpdateDto updateMovieDto)
     {
 		_logger.LogDebug("Updating movie {MovieId}", id);
 
@@ -146,7 +149,8 @@ public class MoviesController(IServiceManager serviceManager, ILogger<MoviesCont
 	/// <response code="400">Validation failed or the genre does not exist.</response>
 	/// <response code="409">A movie with that title already exists.</response>
 	[HttpPost]
-    public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto movieCreateDto)
+	[Authorize(Roles = "Admin")]
+	public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto movieCreateDto)
     {
 		_logger.LogDebug("Creating movie {Title} with genre id {GenreId}", movieCreateDto.Title, movieCreateDto.GenreId);
 
@@ -162,7 +166,8 @@ public class MoviesController(IServiceManager serviceManager, ILogger<MoviesCont
 	/// <response code="204">The movie was deleted.</response>
 	/// <response code="404">No movie with that id exists.</response>
 	[HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteMovie(int id)
+	[Authorize(Roles = "Admin")]
+	public async Task<IActionResult> DeleteMovie(int id)
     {
 		_logger.LogDebug("Deleting movie {MovieId}", id);
 
@@ -192,7 +197,8 @@ public class MoviesController(IServiceManager serviceManager, ILogger<MoviesCont
 	/// <response code="404">No movie with that id exists.</response>
 	/// <response code="409">Another movie already has that title.</response>
 	[HttpPatch("{id}")]
-    public async Task<IActionResult> PatchMovie(int id, [FromBody] JsonPatchDocument<MoviePatchDto> patchDocument)
+	[Authorize(Roles = "Admin")]
+	public async Task<IActionResult> PatchMovie(int id, [FromBody] JsonPatchDocument<MoviePatchDto> patchDocument)
     {
         if (patchDocument == null)
         {
