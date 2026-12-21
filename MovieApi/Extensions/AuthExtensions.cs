@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using Movie.Core.Configuration;
+using Movie.Core.Models;
+using Movie.Data;
 using System.Text;
 
 namespace MovieApi.Extensions
@@ -31,6 +34,21 @@ namespace MovieApi.Extensions
 				});
 
 			services.AddAuthorization();
+		}
+
+		public static void ConfigureIdentity(this IServiceCollection services)
+		{
+			services.AddIdentityCore<ApplicationUser>(options =>
+			{
+				options.Password.RequireDigit = true;
+				options.Password.RequireLowercase = true;
+				options.Password.RequireNonAlphanumeric = false;
+				options.Password.RequireUppercase = true;
+				options.Password.RequiredLength = 8;
+			})
+				.AddRoles<ApplicationRole>()
+				.AddEntityFrameworkStores<MovieApiContext>()
+				.AddDefaultTokenProviders();
 		}
 	}
 }

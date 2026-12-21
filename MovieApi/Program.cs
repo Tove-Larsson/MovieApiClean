@@ -4,6 +4,7 @@ using Microsoft.OpenApi;
 using Movie.Core.DomainContracts;
 using Movie.Core.Dtos;
 using Movie.Data;
+using Movie.Data.Data;
 using Movie.Data.Repositories;
 using Movie.Presentation.Controllers;
 using Movie.Service.Contracts;
@@ -15,7 +16,7 @@ namespace MovieApi
 {
 	public class Program
 	{
-		public static void Main(string[] args)
+		public static async Task Main(string[] args)
 		{
 			var builder = WebApplication.CreateBuilder(args);
 
@@ -91,9 +92,15 @@ namespace MovieApi
 				});
 			});
 
+			builder.Services.ConfigureIdentity();
 			builder.Services.ConfigureJwt(builder.Configuration);
 
 			var app = builder.Build();
+
+			using (var scope = app.Services.CreateScope())
+			{
+				await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+			}
 
 			if (app.Environment.IsDevelopment())
 			{
